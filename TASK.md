@@ -210,34 +210,37 @@ For a 200-page book, the tool will automatically determine the optimal signature
      - Generate signature identification (marks, numbering)
      - Handle cross-signature page references
 
-### Phase 4: OpenTelemetry Integration
-9. **Telemetry Infrastructure**
-   - Set up OpenTelemetry SDK initialization
-   - Configure OTLP exporters (HTTP/gRPC) for standard collector integration
-   - Create telemetry configuration options with collector endpoint discovery
-   - Support for both development (stdout) and production (OTLP) modes
-   - Auto-detection of local collector availability
+### Phase 4: OpenTelemetry Integration (Opinionated Implementation)
+9. **Telemetry Infrastructure** ✅ (Foundation Complete)
+   - ✅ Auto-detection of OTLP collector at localhost:4318
+   - ✅ Graceful fallback to structured logging when no collector present
+   - ✅ Zero-configuration approach - no CLI flags or user settings
+   - TODO: Implement actual OTLP exporter initialization (skeleton in place)
+   - TODO: Add proper span creation and metrics collection
 
-10. **Distributed Tracing**
+10. **Distributed Tracing** (Simple, Focused Implementation)
+    - Replace current `StartOperation()` logging with actual OTLP spans
     - Add tracing spans for major operations:
-      - PDF loading and validation
-      - Imposition calculation
-      - Page processing
-      - PDF generation and saving
-    - Include relevant span attributes and events
+      - PDF loading and validation (`pdf.load`, `pdf.validate`)
+      - Signature planning (`signature.plan`, `signature.calculate`)
+      - Imposition processing per signature (`imposition.process.signature_N`)
+      - Page processing (`page.extract`, `page.transform`, `page.position`)
+      - PDF generation and saving (`pdf.generate`, `pdf.save`)
+    - Use simple string attributes for span metadata (file paths, counts, etc.)
+    - Automatic trace correlation across signature processing
 
-11. **Metrics Collection**
-    - **Counters**: 
-      - Total PDF files processed
-      - Success/failure rates
-      - Pages processed
-    - **Histograms**:
-      - Processing time per operation
-      - File size distributions
-      - Memory usage patterns
-    - **Gauges**:
-      - Current memory usage
-      - Active operations
+11. **Metrics Collection** (Essential Metrics Only)
+    - **Counters** (operation counts): 
+      - `imposition_operations_total{operation, status}`
+      - `imposition_signatures_processed_total{scheme}`
+      - `imposition_pages_processed_total`
+    - **Histograms** (timing and sizes):
+      - `imposition_operation_duration_seconds{operation}`
+      - `imposition_file_size_bytes{type}` (input/output)
+      - `imposition_memory_usage_bytes{stage}`
+    - **Gauges** (current state):
+      - `imposition_active_operations` (concurrent operations)
+    - All metrics automatically exported via OTLP when collector available
 
 ### Phase 5: CLI Interface & Configuration
 12. **Command Implementation**
@@ -322,12 +325,8 @@ imposition-cli [flags] [command]
 
 **Global Flags:**
 - `--config string`: Configuration file path
-- `--verbose, -v`: Verbose output
+- `--verbose, -v`: Verbose output (shows telemetry detection and debug info)
 - `--quiet, -q`: Suppress non-error output
-- `--otel-endpoint string`: OTLP collector endpoint [default: "http://localhost:4318"]
-- `--otel-protocol string`: OTLP protocol (http, grpc) [default: "http"]
-- `--otel-disabled`: Disable telemetry export (stdout only)
-- `--otel-insecure`: Use insecure connection to collector
 
 ### Main Command: `impose`
 ```bash
@@ -359,13 +358,34 @@ imposition-cli impose [flags] input.pdf output.pdf|output-dir/
 - `validate`: Validate PDF file without processing
 - `info`: Show PDF information (pages, size, etc.)
 
-## OpenTelemetry Implementation Details
+## OpenTelemetry Implementation Strategy
 
-### OTLP Collector Integration
+### Opinionated, Zero-Configuration Approach
 
-The CLI tool uses standard OTLP exporters to send telemetry data to a local OpenTelemetry Collector, which can then forward data to various observability tools:
+The CLI tool includes **built-in observability** that "just works" without user configuration:
 
-#### Local Development Setup
+- **Auto-detection**: Silently checks for OTLP collector at `localhost:4318`
+- **Graceful fallback**: If no collector found, continues with structured logging  
+- **No CLI flags**: No user-facing telemetry configuration options
+- **Development-friendly**: Works seamlessly with tools like otel-tui
+
+### Implementation Phases
+1. **Phase 1** ✅: Structured logging + collector detection (placeholder)
+2. **Phase 4**: Full OTLP tracing and metrics implementation
+
+#### Current Telemetry Behavior
+```bash
+# No collector running - graceful fallback
+./bin/imposition-cli version --verbose
+# Output: "OpenTelemetry: No collector detected, telemetry disabled"
+
+# With collector - automatic detection  
+docker-compose up -d otel-collector
+./bin/imposition-cli version --verbose
+# Output: "OpenTelemetry: Collector detected at localhost:4318"
+```
+
+### Local Development Setup (For Phase 4 Implementation)
 ```yaml
 # docker-compose.yml for local collector
 version: '3.8'
@@ -443,29 +463,45 @@ The CLI tool will:
 - `OTEL_SERVICE_NAME`: Service identification
 - `OTEL_RESOURCE_ATTRIBUTES`: Additional resource attributes
 
-### Benefits of OTLP Collector Approach
+### Current Implementation Benefits
 
-1. **Vendor Neutrality**: No dependency on specific observability vendors (Jaeger, Prometheus)
-2. **Flexibility**: Collector can route telemetry to any backend (Jaeger, Zipkin, Prometheus, etc.)
-3. **Local Development**: Easy integration with tools like otel-tui, Jaeger UI, or custom dashboards
-4. **Production Ready**: Same configuration works for cloud collectors (AWS X-Ray, GCP Cloud Trace)
-5. **Standardized**: Uses OpenTelemetry standards throughout the pipeline
-6. **Batching & Processing**: Collector handles efficient batching, sampling, and processing
-7. **Resilience**: Collector provides buffering and retry logic for network issues
+1. **Zero Configuration**: No CLI flags, config files, or user decisions needed
+2. **Graceful Degradation**: Works perfectly with or without collector
+3. **Development Focused**: Optimized for understanding tool usage and performance
+4. **Standards Compliant**: Uses OTLP standards for future compatibility
+5. **Tool Integration**: Works seamlessly with otel-tui, Jaeger, Prometheus via collector
+6. **No Lock-in**: Collector can route to any observability backend
+7. **Invisible Complexity**: Telemetry helps developers without burdening users
+
+### Phase 4 Implementation Strategy
+
+**Principle**: Replace current `StartOperation()` logging with actual OTLP spans while keeping the same zero-config approach.
+
+**Implementation Steps**:
+1. **Replace Placeholder**: Convert telemetry detection to real OTLP exporter initialization
+2. **Span Creation**: Replace `StartOperation()` calls with proper trace spans
+3. **Metrics Collection**: Add counters and histograms for key operations
+4. **Error Handling**: Ensure telemetry failures never affect CLI functionality
+5. **Testing**: Verify behavior with and without collector remains seamless
+
+**Key Operations to Trace** (Phase 4):
+- `pdf.load` - PDF file loading and parsing
+- `signature.plan` - Multi-signature planning logic  
+- `imposition.process` - Core imposition processing per signature
+- `pdf.generate` - Output PDF creation and writing
 
 ### Integration Examples
 
 #### With otel-tui
 ```bash
-# Start collector and otel-tui
+# Start collector and otel-tui  
 docker-compose up -d
 
-# Run CLI with telemetry
-imposition-cli impose large-book.pdf output/ \
-  --signature-mode multiple \
-  --otel-endpoint http://localhost:4318
+# Run CLI - automatically detects and uses collector
+imposition-cli impose large-book.pdf output/ --signature-mode multiple
 
 # View telemetry in otel-tui at http://localhost:8080
+# No configuration needed - it just works!
 ```
 
 #### With Custom Tools
@@ -511,20 +547,20 @@ impose_pdf (root span)
 - `imposition_file_size_bytes{type, signature_id}` (input/output per signature)
 - `imposition_memory_usage_bytes{stage, signature_processing}`
 
-### Span Attributes
-- `pdf.input.path`
-- `pdf.input.pages`
-- `pdf.input.size_bytes`
-- `imposition.scheme`
-- `imposition.signature.mode` (single/multiple/auto)
-- `imposition.signature.count`
-- `imposition.signature.size`
-- `imposition.signature.id` (for individual signature spans)
-- `imposition.output.type` (single/separate/combined)
-- `imposition.output.sheets_total`
-- `imposition.paper_size`
-- `imposition.parallel_workers`
-- `error.type` (on failure)
+### Span Attributes (Simplified, String-Based)
+- `pdf.input.path` - Input file path
+- `pdf.input.pages` - Total page count
+- `pdf.input.size_bytes` - File size in bytes
+- `imposition.scheme` - Chosen imposition scheme (4up, 8up, etc.)
+- `imposition.signature.mode` - Signature handling mode (single/multiple/auto)
+- `imposition.signature.count` - Number of signatures created
+- `imposition.signature.size` - Pages per signature
+- `imposition.signature.id` - Individual signature identifier (sig-001, sig-002, etc.)
+- `imposition.output.type` - Output format (single/separate/combined)
+- `imposition.output.sheets_total` - Total printed sheets needed
+- `imposition.paper_size` - Target paper size
+- `error.message` - Error description (on failure)
+- `operation.success` - Boolean success indicator
 
 ## Error Handling Strategy
 

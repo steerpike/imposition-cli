@@ -4,19 +4,15 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/samdwyer/imposition-cli/internal/telemetry"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
-	"github.com/samdwyer/imposition-cli/internal/telemetry"
 )
 
 var (
-	cfgFile         string
-	verbose         bool
-	quiet           bool
-	otelEndpoint    string
-	otelProtocol    string
-	otelDisabled    bool
-	otelInsecure    bool
+	cfgFile string
+	verbose bool
+	quiet   bool
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -27,8 +23,7 @@ var rootCmd = &cobra.Command{
 for bookbinding by rearranging pages in the correct order for folding and cutting.
 
 Supports multiple imposition schemes (2-up, 4-up, 8-up, 16-up, 32-up) and 
-multi-signature handling for larger books. Includes comprehensive telemetry 
-using OpenTelemetry for observability.`,
+multi-signature handling for larger books.`,
 	Version: "0.1.0",
 }
 
@@ -44,25 +39,16 @@ func Execute() {
 func init() {
 	cobra.OnInitialize(initConfig)
 	cobra.OnInitialize(telemetry.InitLogger)
+	cobra.OnInitialize(telemetry.InitTelemetry)
 
 	// Global flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.imposition-cli.yaml)")
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
 	rootCmd.PersistentFlags().BoolVarP(&quiet, "quiet", "q", false, "suppress non-error output")
-	
-	// OpenTelemetry flags
-	rootCmd.PersistentFlags().StringVar(&otelEndpoint, "otel-endpoint", "http://localhost:4318", "OTLP collector endpoint")
-	rootCmd.PersistentFlags().StringVar(&otelProtocol, "otel-protocol", "http", "OTLP protocol (http, grpc)")
-	rootCmd.PersistentFlags().BoolVar(&otelDisabled, "otel-disabled", false, "disable telemetry export (stdout only)")
-	rootCmd.PersistentFlags().BoolVar(&otelInsecure, "otel-insecure", false, "use insecure connection to collector")
 
 	// Bind flags to viper
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
 	viper.BindPFlag("quiet", rootCmd.PersistentFlags().Lookup("quiet"))
-	viper.BindPFlag("otel.endpoint", rootCmd.PersistentFlags().Lookup("otel-endpoint"))
-	viper.BindPFlag("otel.protocol", rootCmd.PersistentFlags().Lookup("otel-protocol"))
-	viper.BindPFlag("otel.disabled", rootCmd.PersistentFlags().Lookup("otel-disabled"))
-	viper.BindPFlag("otel.insecure", rootCmd.PersistentFlags().Lookup("otel-insecure"))
 }
 
 // initConfig reads in config file and ENV variables if set.
@@ -84,12 +70,6 @@ func initConfig() {
 
 	// Read in environment variables that match
 	viper.AutomaticEnv()
-	
-	// Support standard OpenTelemetry environment variables
-	viper.BindEnv("otel.endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
-	viper.BindEnv("otel.protocol", "OTEL_EXPORTER_OTLP_PROTOCOL") 
-	viper.BindEnv("service.name", "OTEL_SERVICE_NAME")
-	viper.BindEnv("resource.attributes", "OTEL_RESOURCE_ATTRIBUTES")
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil && verbose {

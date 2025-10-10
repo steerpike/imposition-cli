@@ -14,16 +14,16 @@ var (
 	ErrInvalidPageCount = errors.New("invalid page count")
 
 	// Processing errors
-	ErrMemoryExhaustion        = errors.New("memory exhaustion during processing")
-	ErrPDFCorruption          = errors.New("PDF corruption during processing")
-	ErrImpositionCalculation   = errors.New("imposition calculation failure")
-	ErrSignatureCalculation    = errors.New("signature calculation failure")
+	ErrMemoryExhaustion      = errors.New("memory exhaustion during processing")
+	ErrPDFCorruption         = errors.New("PDF corruption during processing")
+	ErrImpositionCalculation = errors.New("imposition calculation failure")
+	ErrSignatureCalculation  = errors.New("signature calculation failure")
 
 	// Output errors
 	ErrInsufficientDiskSpace = errors.New("insufficient disk space")
 	ErrWritePermission       = errors.New("write permission denied")
 	ErrOutputPathValidation  = errors.New("output path validation failed")
-	ErrPDFGeneration        = errors.New("PDF generation failed")
+	ErrPDFGeneration         = errors.New("PDF generation failed")
 
 	// Configuration errors
 	ErrInvalidConfig    = errors.New("invalid configuration")
