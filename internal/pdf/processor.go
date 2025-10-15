@@ -121,10 +121,8 @@ func (p *PDFProcessor) CreateOutputPDF(pages []int) error {
 			pageSelection[i] = fmt.Sprintf("%d", pageNum)
 		}
 		
-		selectedPages := strings.Join(pageSelection, ",")
-		
-		// Extract selected pages to output using pdfcpu API
-		err := api.ExtractPagesFile(p.inputPath, p.outputPath, []string{selectedPages}, nil)
+		// Create new PDF with only selected pages using TrimFile
+		err := api.TrimFile(p.inputPath, p.outputPath, pageSelection, nil)
 		if err != nil {
 			return errors.NewImpositionError("create", p.outputPath, "failed to extract pages", err)
 		}
