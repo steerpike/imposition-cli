@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  # OpenTelemetry TUI - Terminal-based trace viewer
+  otel-tui:
+    image: ymtdzzz/otel-tui:latest
+    container_name: imposition-otel-tui
+    stdin_open: true
+    tty: true
+    ports:
+      - "4317:4317"  # OTLP gRPC receiver
+      - "4318:4318"  # OTLP HTTP receiver
+    # Override default entrypoint if needed for debugging
+    entrypoint: ["/otel-tui", "--debug-log"]
+    networks:
+      - otel-network
+
+networks:
+  otel-network:
+    driver: bridge
+
+# To use this setup:
+# 1. Start the otel-tui service:
+#    docker-compose up -d otel-tui
+#
+# 2. Run the imposition-cli tool (will automatically send traces to localhost:4318)
+#    ./imposition-cli impose --scheme 4up example/Frankenstein_Project-Gutenberg.pdf
+#
+# 3. View traces in terminal:
+#    docker-compose attach otel-tui
+#    (Detach with Ctrl+p -> Ctrl+q)
+#
+# 4. Stop when done:
+#    docker-compose down

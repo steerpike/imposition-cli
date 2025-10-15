@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,8 +30,8 @@ func NewPDFProcessor(inputPath, outputPath string) *PDFProcessor {
 
 // Load reads and validates the input PDF
 func (p *PDFProcessor) Load() error {
-	finish := telemetry.StartOperation("pdf.load")
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), "pdf.load")
+	defer telemetry.FinishOperation(span, nil)
 
 	// First validate the PDF
 	if err := QuickValidate(p.inputPath); err != nil {
@@ -38,12 +39,12 @@ func (p *PDFProcessor) Load() error {
 	}
 
 	// Load the PDF context
-	ctx, err := api.ReadContextFile(p.inputPath)
+	pdfCtx, err := api.ReadContextFile(p.inputPath)
 	if err != nil {
 		return errors.NewImpositionError("load", p.inputPath, "failed to load PDF", err)
 	}
 
-	p.context = ctx
+	p.context = pdfCtx
 	return nil
 }
 
@@ -57,16 +58,16 @@ func (p *PDFProcessor) GetPageCount() int {
 
 // ExtractPage extracts a single page from the PDF
 func (p *PDFProcessor) ExtractPage(pageNum int) (*model.Context, error) {
-	finish := telemetry.StartOperation("pdf.extract_page")
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), "pdf.extract_page")
+	defer telemetry.FinishOperation(span, nil)
 
 	if p.context == nil {
 		return nil, errors.NewImpositionError("extract", p.inputPath, "PDF not loaded", errors.ErrInvalidPDF)
 	}
 
 	if pageNum < 1 || pageNum > p.context.PageCount {
-		return nil, errors.NewImpositionError("extract", p.inputPath, 
-			fmt.Sprintf("page number %d out of range (1-%d)", pageNum, p.context.PageCount), 
+		return nil, errors.NewImpositionError("extract", p.inputPath,
+			fmt.Sprintf("page number %d out of range (1-%d)", pageNum, p.context.PageCount),
 			errors.ErrInvalidPageCount)
 	}
 
@@ -78,16 +79,16 @@ func (p *PDFProcessor) ExtractPage(pageNum int) (*model.Context, error) {
 
 // ExtractPageRange extracts a range of pages from the PDF
 func (p *PDFProcessor) ExtractPageRange(startPage, endPage int) (*model.Context, error) {
-	finish := telemetry.StartOperation("pdf.extract_range")
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), "pdf.extract_range")
+	defer telemetry.FinishOperation(span, nil)
 
 	if p.context == nil {
 		return nil, errors.NewImpositionError("extract", p.inputPath, "PDF not loaded", errors.ErrInvalidPDF)
 	}
 
 	if startPage < 1 || endPage > p.context.PageCount || startPage > endPage {
-		return nil, errors.NewImpositionError("extract", p.inputPath, 
-			fmt.Sprintf("invalid page range %d-%d for PDF with %d pages", startPage, endPage, p.context.PageCount), 
+		return nil, errors.NewImpositionError("extract", p.inputPath,
+			fmt.Sprintf("invalid page range %d-%d for PDF with %d pages", startPage, endPage, p.context.PageCount),
 			errors.ErrInvalidPageCount)
 	}
 
@@ -95,10 +96,10 @@ func (p *PDFProcessor) ExtractPageRange(startPage, endPage int) (*model.Context,
 	return p.context, nil
 }
 
-// CreateOutputPDF creates a new PDF file
-func (p *PDFProcessor) CreateOutputPDF(pages []int) error {
-	finish := telemetry.StartOperation("pdf.create_output")
-	defer finish()
+// CreateOutput saves the PDF context to the output path
+func (p *PDFProcessor) CreateOutput(ctx *model.Context, pages []int) error {
+	_, span := telemetry.StartOperation(context.Background(), "pdf.create_output")
+	defer telemetry.FinishOperation(span, nil)
 
 	if p.context == nil {
 		return errors.NewImpositionError("create", p.outputPath, "no PDF context available", errors.ErrInvalidPDF)
@@ -112,7 +113,7 @@ func (p *PDFProcessor) CreateOutputPDF(pages []int) error {
 
 	// For now, this is a placeholder - actual page reordering would happen here
 	// We'll implement the full imposition logic in Phase 3
-	
+
 	// Simple page selection (if pages are specified)
 	if len(pages) > 0 {
 		// Convert page numbers to 1-based string format for pdfcpu
@@ -120,7 +121,7 @@ func (p *PDFProcessor) CreateOutputPDF(pages []int) error {
 		for i, pageNum := range pages {
 			pageSelection[i] = fmt.Sprintf("%d", pageNum)
 		}
-		
+
 		// Create new PDF with only selected pages using TrimFile
 		err := api.TrimFile(p.inputPath, p.outputPath, pageSelection, nil)
 		if err != nil {
@@ -137,10 +138,10 @@ func (p *PDFProcessor) CreateOutputPDF(pages []int) error {
 	return nil
 }
 
-// MergePDFs merges multiple PDF files into one
-func MergePDFs(inputPaths []string, outputPath string) error {
-	finish := telemetry.StartOperation("pdf.merge")
-	defer finish()
+// Merge combines multiple PDFs into one
+func Merge(inputPaths []string, outputPath string) error {
+	_, span := telemetry.StartOperation(context.Background(), "pdf.merge")
+	defer telemetry.FinishOperation(span, nil)
 
 	if len(inputPaths) == 0 {
 		return errors.NewImpositionError("merge", outputPath, "no input files provided", errors.ErrMissingInputFile)
@@ -161,10 +162,10 @@ func MergePDFs(inputPaths []string, outputPath string) error {
 	return nil
 }
 
-// SplitPDF splits a PDF into individual page files
-func SplitPDF(inputPath, outputDir string) ([]string, error) {
-	finish := telemetry.StartOperation("pdf.split")
-	defer finish()
+// Split divides a PDF into separate files
+func Split(inputPath, outputDir string) ([]string, error) {
+	_, span := telemetry.StartOperation(context.Background(), "pdf.split")
+	defer telemetry.FinishOperation(span, nil)
 
 	// Validate input
 	if err := QuickValidate(inputPath); err != nil {
@@ -198,7 +199,7 @@ func SplitPDF(inputPath, outputDir string) ([]string, error) {
 	return outputFiles, nil
 }
 
-// ensureDir creates a directory if it doesn't exist  
+// ensureDir creates a directory if it doesn't exist
 func ensureDir(dir string) error {
 	// Use standard library for directory creation
 	if err := os.MkdirAll(dir, 0755); err != nil {

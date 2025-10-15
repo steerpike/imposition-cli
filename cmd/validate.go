@@ -1,13 +1,15 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 
-	"github.com/spf13/cobra"
 	"github.com/samdwyer/imposition-cli/internal/pdf"
+	"github.com/samdwyer/imposition-cli/internal/telemetry"
+	"github.com/spf13/cobra"
 )
 
-// validateCmd represents the validate command  
+// validateCmd represents the validate command
 var validateCmd = &cobra.Command{
 	Use:   "validate [input.pdf]",
 	Short: "Validate a PDF file for processing",
@@ -19,13 +21,32 @@ var validateCmd = &cobra.Command{
 func runValidate(cmd *cobra.Command, args []string) error {
 	inputPath := args[0]
 
+	_, span := telemetry.StartOperation(context.Background(), "validate.pdf")
+	defer telemetry.FinishOperation(span, nil)
+
 	fmt.Printf("🔍 Validating PDF: %s\n\n", inputPath)
 
 	result, err := pdf.ValidatePDF(inputPath)
 	if err != nil {
+		telemetry.RecordMetric(context.Background(), "validation_failures_total", 1, map[string]string{
+			"error_type": "validation_error",
+		})
+		telemetry.FinishOperation(span, err)
 		fmt.Printf("❌ Validation failed: %v\n", err)
 		return err
 	}
+
+	// Record validation metrics
+	validStatus := "valid"
+	if !result.Valid {
+		validStatus = "invalid"
+	}
+	telemetry.RecordMetric(context.Background(), "pdf_validations_total", 1, map[string]string{
+		"status": validStatus,
+	})
+	telemetry.RecordMetric(context.Background(), "pdf_pages_validated", float64(result.PageCount), map[string]string{
+		"status": validStatus,
+	})
 
 	if result.Valid {
 		fmt.Printf("✅ PDF is valid and ready for processing\n\n")

@@ -18,26 +18,26 @@ const (
 
 // SignaturePlan represents the plan for dividing a document into signatures
 type SignaturePlan struct {
-	TotalPages       int                `json:"total_pages"`
-	SignatureMode    SignatureMode      `json:"signature_mode"`
-	Scheme           ImpositionScheme   `json:"scheme"`
-	SignatureSize    int                `json:"signature_size"`     // Pages per signature
-	SignatureCount   int                `json:"signature_count"`
-	Signatures       []SignatureInfo    `json:"signatures"`
-	TotalBlankPages  int                `json:"total_blank_pages"`
-	TotalSheets      int                `json:"total_sheets"`
-	EstimatedTime    string             `json:"estimated_time"`
+	TotalPages      int              `json:"total_pages"`
+	SignatureMode   SignatureMode    `json:"signature_mode"`
+	Scheme          ImpositionScheme `json:"scheme"`
+	SignatureSize   int              `json:"signature_size"` // Pages per signature
+	SignatureCount  int              `json:"signature_count"`
+	Signatures      []SignatureInfo  `json:"signatures"`
+	TotalBlankPages int              `json:"total_blank_pages"`
+	TotalSheets     int              `json:"total_sheets"`
+	EstimatedTime   string           `json:"estimated_time"`
 }
 
 // SignatureInfo represents information about a single signature
 type SignatureInfo struct {
-	ID          string `json:"id"`           // e.g., "sig-001"
-	StartPage   int    `json:"start_page"`   // First page number (1-based)
-	EndPage     int    `json:"end_page"`     // Last page number (1-based)  
-	PageCount   int    `json:"page_count"`   // Total pages in this signature
-	BlankPages  int    `json:"blank_pages"`  // Blank pages added for proper folding
-	SheetCount  int    `json:"sheet_count"`  // Printed sheets needed for this signature
-	Description string `json:"description"`  // Human-readable description
+	ID          string `json:"id"`          // e.g., "sig-001"
+	StartPage   int    `json:"start_page"`  // First page number (1-based)
+	EndPage     int    `json:"end_page"`    // Last page number (1-based)
+	PageCount   int    `json:"page_count"`  // Total pages in this signature
+	BlankPages  int    `json:"blank_pages"` // Blank pages added for proper folding
+	SheetCount  int    `json:"sheet_count"` // Printed sheets needed for this signature
+	Description string `json:"description"` // Human-readable description
 }
 
 // SignaturePlanner handles signature planning and calculation
@@ -115,12 +115,12 @@ func (sp *SignaturePlanner) CreatePlan() (*SignaturePlan, error) {
 // determineSignatureMode automatically determines the best signature mode
 func (sp *SignaturePlanner) determineSignatureMode(scheme ImpositionScheme) SignatureMode {
 	schemeConfig, _ := GetSchemeInfo(scheme)
-	
+
 	// If document fits in a single signature comfortably, use single mode
 	if sp.totalPages <= schemeConfig.PagesPerSignature {
 		return SignatureSingle
 	}
-	
+
 	// For larger documents, use multiple signatures
 	return SignatureMultiple
 }
@@ -131,20 +131,20 @@ func (sp *SignaturePlanner) determineSignatureSize(scheme ImpositionScheme, mode
 		// Single signature: use the minimum size that fits all pages
 		// Must be multiple of 4 for proper folding
 		minSize := ((sp.totalPages + 3) / 4) * 4
-		
+
 		// But don't exceed the scheme's recommended max
 		if minSize > config.MaxPages && config.MaxPages > 0 {
 			// If document is too large for single signature, use max size
 			// This will result in multiple signatures even in "single" mode
 			return config.MaxPages
 		}
-		
+
 		return minSize
 	}
-	
+
 	// Multiple signatures: use the scheme's default signature size
 	signatureSize := config.PagesPerSignature
-	
+
 	// Apply user-specified maximum if provided
 	if sp.maxSigSize > 0 && sp.maxSigSize < signatureSize {
 		// Ensure it's still a multiple of 4
@@ -153,7 +153,7 @@ func (sp *SignaturePlanner) determineSignatureSize(scheme ImpositionScheme, mode
 			signatureSize = 4
 		}
 	}
-	
+
 	return signatureSize
 }
 
@@ -162,70 +162,70 @@ func (sp *SignaturePlanner) calculateSignatures(signatureSize int, config Scheme
 	signatures := make([]SignatureInfo, 0)
 	currentPage := 1
 	sigNumber := 1
-	
+
 	for currentPage <= sp.totalPages {
 		endPage := currentPage + signatureSize - 1
 		if endPage > sp.totalPages {
 			endPage = sp.totalPages
 		}
-		
+
 		actualPageCount := endPage - currentPage + 1
-		
+
 		// Calculate blank pages needed (signatures must be multiples of 4)
 		blankPages := 0
 		totalPagesInSig := actualPageCount
-		
+
 		if totalPagesInSig%4 != 0 {
 			blankPages = 4 - (totalPagesInSig % 4)
 			totalPagesInSig += blankPages
 		}
-		
+
 		// Calculate sheets needed for this signature
 		sheetsNeeded, err := CalculateSheetsNeeded(sp.scheme, totalPagesInSig)
 		if err != nil {
 			return nil, err
 		}
-		
+
 		sigInfo := SignatureInfo{
-			ID:          fmt.Sprintf("sig-%03d", sigNumber),
-			StartPage:   currentPage,
-			EndPage:     endPage,
-			PageCount:   actualPageCount,
-			BlankPages:  blankPages,
-			SheetCount:  sheetsNeeded,
-			Description: fmt.Sprintf("Pages %d-%d (%d pages + %d blank)", 
+			ID:         fmt.Sprintf("sig-%03d", sigNumber),
+			StartPage:  currentPage,
+			EndPage:    endPage,
+			PageCount:  actualPageCount,
+			BlankPages: blankPages,
+			SheetCount: sheetsNeeded,
+			Description: fmt.Sprintf("Pages %d-%d (%d pages + %d blank)",
 				currentPage, endPage, actualPageCount, blankPages),
 		}
-		
+
 		signatures = append(signatures, sigInfo)
-		
+
 		currentPage = endPage + 1
 		sigNumber++
 	}
-	
+
 	return signatures, nil
 }
 
 // estimateProcessingTime estimates how long the imposition will take
 func (sp *SignaturePlanner) estimateProcessingTime(signatureCount, sheetCount int) string {
 	// Rough estimates based on typical processing times
-	baseTime := 2.0                                    // Base overhead in seconds
-	timePerSignature := 1.5                           // Seconds per signature
-	timePerSheet := 0.5                               // Seconds per sheet
-	
+	baseTime := 2.0         // Base overhead in seconds
+	timePerSignature := 1.5 // Seconds per signature
+	timePerSheet := 0.5     // Seconds per sheet
+
 	totalSeconds := baseTime + (float64(signatureCount) * timePerSignature) + (float64(sheetCount) * timePerSheet)
-	
+
 	if totalSeconds < 60 {
 		return fmt.Sprintf("~%.0f seconds", totalSeconds)
 	}
-	
+
 	minutes := int(totalSeconds / 60)
 	seconds := int(math.Mod(totalSeconds, 60))
-	
+
 	if minutes == 1 {
 		return fmt.Sprintf("~1 minute %d seconds", seconds)
 	}
-	
+
 	return fmt.Sprintf("~%d minutes %d seconds", minutes, seconds)
 }
 
@@ -239,7 +239,7 @@ func ValidateSignatureMode(mode string) (SignatureMode, error) {
 	case "auto":
 		return SignatureAuto, nil
 	default:
-		return "", errors.NewValidationError("signature_mode", mode, 
+		return "", errors.NewValidationError("signature_mode", mode,
 			"must be one of: single, multiple, auto")
 	}
 }
@@ -247,10 +247,10 @@ func ValidateSignatureMode(mode string) (SignatureMode, error) {
 // GetSignatureSummary returns a human-readable summary of the signature plan
 func (plan *SignaturePlan) GetSignatureSummary() string {
 	if len(plan.Signatures) == 1 {
-		return fmt.Sprintf("Single signature: %d pages (%d sheets)", 
+		return fmt.Sprintf("Single signature: %d pages (%d sheets)",
 			plan.TotalPages, plan.TotalSheets)
 	}
-	
-	return fmt.Sprintf("%d signatures: %d pages total (%d sheets, %d blank pages added)", 
+
+	return fmt.Sprintf("%d signatures: %d pages total (%d sheets, %d blank pages added)",
 		plan.SignatureCount, plan.TotalPages, plan.TotalSheets, plan.TotalBlankPages)
 }

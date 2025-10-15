@@ -8,33 +8,33 @@ import (
 
 // PageMapping represents how pages are arranged on a sheet
 type PageMapping struct {
-	SheetNumber int                    `json:"sheet_number"`
-	Front       SheetSide              `json:"front"`
-	Back        SheetSide              `json:"back"`
+	SheetNumber int       `json:"sheet_number"`
+	Front       SheetSide `json:"front"`
+	Back        SheetSide `json:"back"`
 }
 
 // SheetSide represents one side of a printed sheet
 type SheetSide struct {
-	Pages    []PagePosition         `json:"pages"`
-	Rotation int                    `json:"rotation"` // Rotation in degrees
+	Pages    []PagePosition `json:"pages"`
+	Rotation int            `json:"rotation"` // Rotation in degrees
 }
 
 // PagePosition represents the position of a page on a sheet side
 type PagePosition struct {
-	SourcePage int     `json:"source_page"`  // Original page number (0 = blank page)
-	X          float64 `json:"x"`            // X position on sheet
-	Y          float64 `json:"y"`            // Y position on sheet  
-	Width      float64 `json:"width"`        // Width of page area
-	Height     float64 `json:"height"`       // Height of page area
-	Rotation   int     `json:"rotation"`     // Page rotation in degrees
-	IsBlank    bool    `json:"is_blank"`     // True if this is a blank page
+	SourcePage int     `json:"source_page"` // Original page number (0 = blank page)
+	X          float64 `json:"x"`           // X position on sheet
+	Y          float64 `json:"y"`           // Y position on sheet
+	Width      float64 `json:"width"`       // Width of page area
+	Height     float64 `json:"height"`      // Height of page area
+	Rotation   int     `json:"rotation"`    // Page rotation in degrees
+	IsBlank    bool    `json:"is_blank"`    // True if this is a blank page
 }
 
 // PageCalculator calculates page arrangements for different imposition schemes
 type PageCalculator struct {
-	scheme     ImpositionScheme
-	paperSize  PaperSize
-	margins    float64 // Margin in points
+	scheme    ImpositionScheme
+	paperSize PaperSize
+	margins   float64 // Margin in points
 }
 
 // NewPageCalculator creates a new page calculator
@@ -49,7 +49,7 @@ func NewPageCalculator(scheme ImpositionScheme, paperSize PaperSize, margins flo
 // CalculatePageMappings calculates how pages should be arranged for a signature
 func (pc *PageCalculator) CalculatePageMappings(sigInfo SignatureInfo) ([]PageMapping, error) {
 	totalPages := sigInfo.PageCount + sigInfo.BlankPages
-	
+
 	switch pc.scheme {
 	case Scheme4Up:
 		return pc.calculate4Up(sigInfo, totalPages)
@@ -62,8 +62,8 @@ func (pc *PageCalculator) CalculatePageMappings(sigInfo SignatureInfo) ([]PageMa
 	case Scheme32Up:
 		return pc.calculate32Up(sigInfo, totalPages)
 	default:
-		return nil, errors.NewImpositionError("calculate", "", 
-			fmt.Sprintf("unsupported imposition scheme: %s", pc.scheme), 
+		return nil, errors.NewImpositionError("calculate", "",
+			fmt.Sprintf("unsupported imposition scheme: %s", pc.scheme),
 			errors.ErrInvalidScheme)
 	}
 }
@@ -81,7 +81,7 @@ func (pc *PageCalculator) calculate4Up(sigInfo SignatureInfo, totalPages int) ([
 	// 4-up imposition: pages arranged for folding once
 	// Sheet front: [4] [1]  (when folded, becomes: 1|2 and 3|4)
 	//              [3] [2]
-	// Sheet back:  [2] [3]  
+	// Sheet back:  [2] [3]
 	//              [1] [4]
 
 	pagePositions := []PageMapping{
@@ -90,14 +90,14 @@ func (pc *PageCalculator) calculate4Up(sigInfo SignatureInfo, totalPages int) ([
 			Front: SheetSide{
 				Pages: []PagePosition{
 					// Top row: page 4 (left), page 1 (right)
-					{SourcePage: pc.getPageNumber(sigInfo, 4), X: pc.margins, Y: pc.margins + pageHeight, 
+					{SourcePage: pc.getPageNumber(sigInfo, 4), X: pc.margins, Y: pc.margins + pageHeight,
 						Width: pageWidth, Height: pageHeight, Rotation: 0, IsBlank: pc.isBlankPage(sigInfo, 4)},
-					{SourcePage: pc.getPageNumber(sigInfo, 1), X: pc.margins + pageWidth, Y: pc.margins + pageHeight, 
+					{SourcePage: pc.getPageNumber(sigInfo, 1), X: pc.margins + pageWidth, Y: pc.margins + pageHeight,
 						Width: pageWidth, Height: pageHeight, Rotation: 0, IsBlank: pc.isBlankPage(sigInfo, 1)},
-					// Bottom row: page 3 (left), page 2 (right)  
-					{SourcePage: pc.getPageNumber(sigInfo, 3), X: pc.margins, Y: pc.margins, 
+					// Bottom row: page 3 (left), page 2 (right)
+					{SourcePage: pc.getPageNumber(sigInfo, 3), X: pc.margins, Y: pc.margins,
 						Width: pageWidth, Height: pageHeight, Rotation: 0, IsBlank: pc.isBlankPage(sigInfo, 3)},
-					{SourcePage: pc.getPageNumber(sigInfo, 2), X: pc.margins + pageWidth, Y: pc.margins, 
+					{SourcePage: pc.getPageNumber(sigInfo, 2), X: pc.margins + pageWidth, Y: pc.margins,
 						Width: pageWidth, Height: pageHeight, Rotation: 0, IsBlank: pc.isBlankPage(sigInfo, 2)},
 				},
 			},
@@ -116,7 +116,7 @@ func (pc *PageCalculator) calculate8Up(sigInfo SignatureInfo, totalPages int) ([
 	}
 
 	// Calculate page dimensions (2x2 layout per side)
-	pageWidth := (pc.paperSize.Width - 3*pc.margins) / 2  
+	pageWidth := (pc.paperSize.Width - 3*pc.margins) / 2
 	pageHeight := (pc.paperSize.Height - 3*pc.margins) / 2
 
 	// 8-up uses 2 sheets, nested and folded
@@ -124,21 +124,21 @@ func (pc *PageCalculator) calculate8Up(sigInfo SignatureInfo, totalPages int) ([
 		// Sheet 1 (outer sheet)
 		{
 			SheetNumber: 1,
-			Front: pc.createSheetSide([]int{8, 1}, sigInfo, pageWidth, pageHeight), // Pages 8, 1
-			Back:  pc.createSheetSide([]int{2, 7}, sigInfo, pageWidth, pageHeight), // Pages 2, 7
+			Front:       pc.createSheetSide([]int{8, 1}, sigInfo, pageWidth, pageHeight), // Pages 8, 1
+			Back:        pc.createSheetSide([]int{2, 7}, sigInfo, pageWidth, pageHeight), // Pages 2, 7
 		},
-		// Sheet 2 (inner sheet)  
+		// Sheet 2 (inner sheet)
 		{
 			SheetNumber: 2,
-			Front: pc.createSheetSide([]int{6, 3}, sigInfo, pageWidth, pageHeight), // Pages 6, 3
-			Back:  pc.createSheetSide([]int{4, 5}, sigInfo, pageWidth, pageHeight), // Pages 4, 5
+			Front:       pc.createSheetSide([]int{6, 3}, sigInfo, pageWidth, pageHeight), // Pages 6, 3
+			Back:        pc.createSheetSide([]int{4, 5}, sigInfo, pageWidth, pageHeight), // Pages 4, 5
 		},
 	}
 
 	return mappings, nil
 }
 
-// calculate16Up implements 16-up imposition 
+// calculate16Up implements 16-up imposition
 func (pc *PageCalculator) calculate16Up(sigInfo SignatureInfo, totalPages int) ([]PageMapping, error) {
 	if totalPages != 16 {
 		return nil, fmt.Errorf("16-up requires exactly 16 pages, got %d", totalPages)
@@ -149,13 +149,13 @@ func (pc *PageCalculator) calculate16Up(sigInfo SignatureInfo, totalPages int) (
 
 	// 16-up uses 4 sheets, nested and folded
 	mappings := []PageMapping{
-		{SheetNumber: 1, Front: pc.createSheetSide([]int{16, 1}, sigInfo, pageWidth, pageHeight), 
+		{SheetNumber: 1, Front: pc.createSheetSide([]int{16, 1}, sigInfo, pageWidth, pageHeight),
 			Back: pc.createSheetSide([]int{2, 15}, sigInfo, pageWidth, pageHeight)},
-		{SheetNumber: 2, Front: pc.createSheetSide([]int{14, 3}, sigInfo, pageWidth, pageHeight), 
+		{SheetNumber: 2, Front: pc.createSheetSide([]int{14, 3}, sigInfo, pageWidth, pageHeight),
 			Back: pc.createSheetSide([]int{4, 13}, sigInfo, pageWidth, pageHeight)},
-		{SheetNumber: 3, Front: pc.createSheetSide([]int{12, 5}, sigInfo, pageWidth, pageHeight), 
+		{SheetNumber: 3, Front: pc.createSheetSide([]int{12, 5}, sigInfo, pageWidth, pageHeight),
 			Back: pc.createSheetSide([]int{6, 11}, sigInfo, pageWidth, pageHeight)},
-		{SheetNumber: 4, Front: pc.createSheetSide([]int{10, 7}, sigInfo, pageWidth, pageHeight), 
+		{SheetNumber: 4, Front: pc.createSheetSide([]int{10, 7}, sigInfo, pageWidth, pageHeight),
 			Back: pc.createSheetSide([]int{8, 9}, sigInfo, pageWidth, pageHeight)},
 	}
 
@@ -172,11 +172,11 @@ func (pc *PageCalculator) calculate2Up(sigInfo SignatureInfo, totalPages int) ([
 	pageHeight := pc.paperSize.Height - 2*pc.margins
 
 	mappings := make([]PageMapping, 0, totalPages/2)
-	
+
 	for sheet := 0; sheet < totalPages/4; sheet++ {
 		// Each sheet has 4 pages: 2 on front, 2 on back
 		basePageNum := sheet*4 + 1
-		
+
 		mapping := PageMapping{
 			SheetNumber: sheet + 1,
 			Front: SheetSide{
@@ -196,7 +196,7 @@ func (pc *PageCalculator) calculate2Up(sigInfo SignatureInfo, totalPages int) ([
 				},
 			},
 		}
-		
+
 		mappings = append(mappings, mapping)
 	}
 
@@ -214,17 +214,17 @@ func (pc *PageCalculator) calculate32Up(sigInfo SignatureInfo, totalPages int) (
 
 	// 32-up uses 8 sheets - this is a simplified implementation
 	mappings := make([]PageMapping, 8)
-	
+
 	// This is a complex arrangement - for now, implement basic pattern
 	pageOrder := [][]int{
 		{32, 1}, {30, 3}, {28, 5}, {26, 7}, {24, 9}, {22, 11}, {20, 13}, {18, 15},
 	}
-	
+
 	for i := 0; i < 8; i++ {
 		mappings[i] = PageMapping{
 			SheetNumber: i + 1,
-			Front: pc.createSheetSide(pageOrder[i], sigInfo, pageWidth, pageHeight),
-			Back:  pc.createSheetSide([]int{pageOrder[i][1] + 1, pageOrder[i][0] - 1}, sigInfo, pageWidth, pageHeight),
+			Front:       pc.createSheetSide(pageOrder[i], sigInfo, pageWidth, pageHeight),
+			Back:        pc.createSheetSide([]int{pageOrder[i][1] + 1, pageOrder[i][0] - 1}, sigInfo, pageWidth, pageHeight),
 		}
 	}
 
@@ -235,11 +235,11 @@ func (pc *PageCalculator) calculate32Up(sigInfo SignatureInfo, totalPages int) (
 
 func (pc *PageCalculator) createSheetSide(pageNums []int, sigInfo SignatureInfo, pageWidth, pageHeight float64) SheetSide {
 	positions := make([]PagePosition, len(pageNums))
-	
+
 	for i, pageNum := range pageNums {
 		x := pc.margins + float64(i%2)*pageWidth
 		y := pc.margins + float64(i/2)*pageHeight
-		
+
 		positions[i] = PagePosition{
 			SourcePage: pc.getPageNumber(sigInfo, pageNum),
 			X:          x,
@@ -250,7 +250,7 @@ func (pc *PageCalculator) createSheetSide(pageNums []int, sigInfo SignatureInfo,
 			IsBlank:    pc.isBlankPage(sigInfo, pageNum),
 		}
 	}
-	
+
 	return SheetSide{Pages: positions}
 }
 

@@ -13,7 +13,7 @@ type ImpositionScheme string
 
 const (
 	Scheme2Up  ImpositionScheme = "2up"
-	Scheme4Up  ImpositionScheme = "4up" 
+	Scheme4Up  ImpositionScheme = "4up"
 	Scheme8Up  ImpositionScheme = "8up"
 	Scheme16Up ImpositionScheme = "16up"
 	Scheme32Up ImpositionScheme = "32up"
@@ -30,23 +30,23 @@ type PaperSize struct {
 var (
 	// Standard paper sizes in points (72 points = 1 inch)
 	PaperSizes = map[string]PaperSize{
-		"A4":     {Name: "A4", Width: 595.276, Height: 841.890},     // 210 x 297 mm
-		"A3":     {Name: "A3", Width: 841.890, Height: 1190.551},    // 297 x 420 mm
-		"Letter": {Name: "Letter", Width: 612, Height: 792},          // 8.5 x 11 inches
-		"Legal":  {Name: "Legal", Width: 612, Height: 1008},         // 8.5 x 14 inches
-		"Tabloid": {Name: "Tabloid", Width: 792, Height: 1224},      // 11 x 17 inches
+		"A4":      {Name: "A4", Width: 595.276, Height: 841.890},  // 210 x 297 mm
+		"A3":      {Name: "A3", Width: 841.890, Height: 1190.551}, // 297 x 420 mm
+		"Letter":  {Name: "Letter", Width: 612, Height: 792},      // 8.5 x 11 inches
+		"Legal":   {Name: "Legal", Width: 612, Height: 1008},      // 8.5 x 14 inches
+		"Tabloid": {Name: "Tabloid", Width: 792, Height: 1224},    // 11 x 17 inches
 	}
 )
 
 // SchemeConfig holds configuration for an imposition scheme
 type SchemeConfig struct {
-	Scheme          ImpositionScheme
-	PagesPerSheet   int     // Number of original pages per printed sheet
-	SheetsPerFold   int     // Number of sheets per folded signature
-	PagesPerSignature int   // Total pages in a complete signature
-	Description     string
-	MinPages        int     // Minimum pages for this scheme to be practical
-	MaxPages        int     // Maximum recommended pages per signature
+	Scheme            ImpositionScheme
+	PagesPerSheet     int // Number of original pages per printed sheet
+	SheetsPerFold     int // Number of sheets per folded signature
+	PagesPerSignature int // Total pages in a complete signature
+	Description       string
+	MinPages          int // Minimum pages for this scheme to be practical
+	MaxPages          int // Maximum recommended pages per signature
 }
 
 // GetSchemeConfigs returns all available imposition scheme configurations
@@ -56,7 +56,7 @@ func GetSchemeConfigs() map[ImpositionScheme]SchemeConfig {
 			Scheme:            Scheme2Up,
 			PagesPerSheet:     2,
 			SheetsPerFold:     1,
-			PagesPerSignature: 4,  // 2 sheets folded once = 4 pages
+			PagesPerSignature: 4, // 2 sheets folded once = 4 pages
 			Description:       "Simple duplex printing - 2 pages per sheet, fold once",
 			MinPages:          4,
 			MaxPages:          8,
@@ -65,8 +65,8 @@ func GetSchemeConfigs() map[ImpositionScheme]SchemeConfig {
 			Scheme:            Scheme4Up,
 			PagesPerSheet:     4,
 			SheetsPerFold:     1,
-			PagesPerSignature: 4,  // 1 sheet with 4 pages, folded once
-			Description:       "Booklet imposition - 4 pages per sheet, fold once", 
+			PagesPerSignature: 4, // 1 sheet with 4 pages, folded once
+			Description:       "Booklet imposition - 4 pages per sheet, fold once",
 			MinPages:          4,
 			MaxPages:          16,
 		},
@@ -74,7 +74,7 @@ func GetSchemeConfigs() map[ImpositionScheme]SchemeConfig {
 			Scheme:            Scheme8Up,
 			PagesPerSheet:     4,
 			SheetsPerFold:     2,
-			PagesPerSignature: 8,  // 2 sheets with 4 pages each, nested and folded
+			PagesPerSignature: 8, // 2 sheets with 4 pages each, nested and folded
 			Description:       "Standard signature - 8 pages per signature",
 			MinPages:          8,
 			MaxPages:          32,
@@ -103,7 +103,7 @@ func GetSchemeConfigs() map[ImpositionScheme]SchemeConfig {
 // ValidateScheme validates an imposition scheme string
 func ValidateScheme(scheme string) (ImpositionScheme, error) {
 	normalized := strings.ToLower(strings.TrimSpace(scheme))
-	
+
 	switch normalized {
 	case "2up", "2-up":
 		return Scheme2Up, nil
@@ -118,7 +118,7 @@ func ValidateScheme(scheme string) (ImpositionScheme, error) {
 	case "auto":
 		return SchemeAuto, nil
 	default:
-		return "", errors.NewValidationError("scheme", scheme, 
+		return "", errors.NewValidationError("scheme", scheme,
 			"must be one of: 2up, 4up, 8up, 16up, 32up, auto")
 	}
 }
@@ -126,11 +126,11 @@ func ValidateScheme(scheme string) (ImpositionScheme, error) {
 // ValidatePaperSize validates a paper size string
 func ValidatePaperSize(size string) (PaperSize, error) {
 	normalized := strings.ToUpper(strings.TrimSpace(size))
-	
+
 	if paper, exists := PaperSizes[normalized]; exists {
 		return paper, nil
 	}
-	
+
 	// Check for custom size format like "612x792" (width x height in points)
 	if strings.Contains(normalized, "X") {
 		parts := strings.Split(normalized, "X")
@@ -146,14 +146,14 @@ func ValidatePaperSize(size string) (PaperSize, error) {
 			}
 		}
 	}
-	
+
 	available := make([]string, 0, len(PaperSizes))
 	for name := range PaperSizes {
 		available = append(available, name)
 	}
-	
+
 	return PaperSize{}, errors.NewValidationError("paper_size", size,
-		fmt.Sprintf("must be one of: %s, or custom format like '612x792'", 
+		fmt.Sprintf("must be one of: %s, or custom format like '612x792'",
 			strings.Join(available, ", ")))
 }
 
@@ -163,17 +163,17 @@ func AutoSelectScheme(pageCount int) ImpositionScheme {
 	if pageCount <= 4 {
 		return Scheme4Up
 	}
-	
+
 	// For small booklets (5-16 pages), use 8up
 	if pageCount <= 16 {
 		return Scheme8Up
 	}
-	
+
 	// For medium books (17-64 pages), use 16up
 	if pageCount <= 64 {
 		return Scheme16Up
 	}
-	
+
 	// For large books, we'll need multiple signatures of 16 pages each
 	// This will be handled in the signature planning phase
 	return Scheme16Up
@@ -182,18 +182,18 @@ func AutoSelectScheme(pageCount int) ImpositionScheme {
 // GetSchemeInfo returns human-readable information about a scheme
 func GetSchemeInfo(scheme ImpositionScheme) (SchemeConfig, error) {
 	configs := GetSchemeConfigs()
-	
+
 	if scheme == SchemeAuto {
 		return SchemeConfig{
 			Scheme:      SchemeAuto,
 			Description: "Automatically select optimal scheme based on page count",
 		}, nil
 	}
-	
+
 	if config, exists := configs[scheme]; exists {
 		return config, nil
 	}
-	
+
 	return SchemeConfig{}, errors.NewValidationError("scheme", string(scheme), "unknown imposition scheme")
 }
 
@@ -203,11 +203,11 @@ func CalculateSheetsNeeded(scheme ImpositionScheme, pagesInSignature int) (int, 
 	if err != nil {
 		return 0, err
 	}
-	
+
 	if scheme == SchemeAuto {
 		return 0, fmt.Errorf("cannot calculate sheets for auto scheme - must resolve to specific scheme first")
 	}
-	
+
 	// Round up to ensure we have enough sheets
 	sheets := (pagesInSignature + config.PagesPerSheet - 1) / config.PagesPerSheet
 	return sheets, nil

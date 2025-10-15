@@ -1,9 +1,11 @@
 package imposition
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/samdwyer/imposition-cli/internal/errors"
+	"github.com/samdwyer/imposition-cli/internal/telemetry"
 )
 
 // LayoutEngine handles page positioning and reordering for bookbinding
@@ -26,11 +28,20 @@ func NewLayoutEngine(scheme ImpositionScheme, paperSize PaperSize, margins float
 
 // CalculateLayout creates the proper page arrangement for bookbinding
 func (le *LayoutEngine) CalculateLayout(sigInfo SignatureInfo) ([]PageMapping, error) {
+	_, span := telemetry.StartOperation(context.Background(), "layout.calculate")
+	defer telemetry.FinishOperation(span, nil)
+
 	totalPages := sigInfo.PageCount + sigInfo.BlankPages
-	
+
+	// Add span attributes for debugging
+	telemetry.RecordMetric(context.Background(), "layout.pages_total", float64(totalPages), map[string]string{
+		"scheme":       string(le.scheme),
+		"signature_id": sigInfo.ID,
+	})
+
 	// Calculate page dimensions based on scheme
 	le.calculatePageDimensions()
-	
+
 	switch le.scheme {
 	case Scheme2Up:
 		return le.layout2Up(sigInfo, totalPages)
@@ -43,8 +54,8 @@ func (le *LayoutEngine) CalculateLayout(sigInfo SignatureInfo) ([]PageMapping, e
 	case Scheme32Up:
 		return le.layout32Up(sigInfo, totalPages)
 	default:
-		return nil, errors.NewImpositionError("layout", "", 
-			fmt.Sprintf("unsupported imposition scheme: %s", le.scheme), 
+		return nil, errors.NewImpositionError("layout", "",
+			fmt.Sprintf("unsupported imposition scheme: %s", le.scheme),
 			errors.ErrInvalidScheme)
 	}
 }
@@ -75,18 +86,18 @@ func (le *LayoutEngine) layout2Up(sigInfo SignatureInfo, totalPages int) ([]Page
 
 	sheets := totalPages / 4
 	mappings := make([]PageMapping, sheets)
-	
+
 	for sheet := 0; sheet < sheets; sheet++ {
 		// For 2-up booklet, pages are arranged so that when folded:
 		// - Reading order is maintained
 		// - Sheets are nested inside each other
-		
+
 		// Calculate which pages go on this sheet
-		outerLeft := totalPages - (sheet * 2) 		// Last page on this sheet
-		outerRight := (sheet * 2) + 1              // First page on this sheet  
+		outerLeft := totalPages - (sheet * 2)      // Last page on this sheet
+		outerRight := (sheet * 2) + 1              // First page on this sheet
 		innerLeft := (sheet * 2) + 2               // Second page on this sheet
 		innerRight := totalPages - (sheet * 2) - 1 // Second-to-last page on this sheet
-		
+
 		mappings[sheet] = PageMapping{
 			SheetNumber: sheet + 1,
 			Front: SheetSide{
@@ -101,7 +112,7 @@ func (le *LayoutEngine) layout2Up(sigInfo SignatureInfo, totalPages int) ([]Page
 						Rotation:   0,
 						IsBlank:    le.isBlankPage(sigInfo, outerLeft),
 					},
-					// Right position: outer right page  
+					// Right position: outer right page
 					{
 						SourcePage: le.getPageNumber(sigInfo, outerRight),
 						X:          le.margins + le.pageWidth,
@@ -139,7 +150,7 @@ func (le *LayoutEngine) layout2Up(sigInfo SignatureInfo, totalPages int) ([]Page
 			},
 		}
 	}
-	
+
 	return mappings, nil
 }
 
@@ -151,18 +162,18 @@ func (le *LayoutEngine) layout4Up(sigInfo SignatureInfo, totalPages int) ([]Page
 
 	sheets := totalPages / 4
 	mappings := make([]PageMapping, sheets)
-	
+
 	for sheet := 0; sheet < sheets; sheet++ {
 		// 4-up layout: arrange 4 pages on one sheet for single fold
 		// When folded once, creates a 4-page booklet
-		
+
 		basePageNum := sheet * 4
-		
+
 		// Page arrangement for bookbinding (when folded creates proper reading order):
 		// Front: [4] [1]  (top row)
 		//        [3] [2]  (bottom row)
 		// After folding: 1-2 | 3-4 (reading order)
-		
+
 		mappings[sheet] = PageMapping{
 			SheetNumber: sheet + 1,
 			Front: SheetSide{
@@ -212,7 +223,7 @@ func (le *LayoutEngine) layout4Up(sigInfo SignatureInfo, totalPages int) ([]Page
 			// 4-up is typically single-sided, but back can be left empty for duplex printers
 		}
 	}
-	
+
 	return mappings, nil
 }
 
@@ -224,12 +235,12 @@ func (le *LayoutEngine) layout8Up(sigInfo SignatureInfo, totalPages int) ([]Page
 
 	signatures := totalPages / 8
 	mappings := make([]PageMapping, 0)
-	
+
 	for sig := 0; sig < signatures; sig++ {
 		// 8-up layout creates a proper bookbinding signature with 2 nested sheets
 		// Each sheet has 4 pages (2x2 layout) front and back
 		basePageNum := sig * 8
-		
+
 		// Sheet 1 (outer sheet): contains pages 8,1,2,7
 		mappings = append(mappings, PageMapping{
 			SheetNumber: sig*2 + 1,
@@ -282,7 +293,7 @@ func (le *LayoutEngine) layout8Up(sigInfo SignatureInfo, totalPages int) ([]Page
 				},
 			},
 		})
-		
+
 		// Sheet 2 (inner sheet): contains pages 6,3,4,5
 		mappings = append(mappings, PageMapping{
 			SheetNumber: sig*2 + 2,
@@ -336,7 +347,7 @@ func (le *LayoutEngine) layout8Up(sigInfo SignatureInfo, totalPages int) ([]Page
 			},
 		})
 	}
-	
+
 	return mappings, nil
 }
 
@@ -348,16 +359,16 @@ func (le *LayoutEngine) layout16Up(sigInfo SignatureInfo, totalPages int) ([]Pag
 
 	signatures := totalPages / 16
 	mappings := make([]PageMapping, 0)
-	
+
 	for sig := 0; sig < signatures; sig++ {
 		// 16-up layout: 4 nested sheets for 16 pages
 		basePageNum := sig * 16
-		
+
 		// Generate the 4 sheets needed for 16-page signature
 		sheetMappings := le.generate16UpSheets(sigInfo, basePageNum, sig*4+1)
 		mappings = append(mappings, sheetMappings...)
 	}
-	
+
 	return mappings, nil
 }
 
@@ -369,92 +380,92 @@ func (le *LayoutEngine) layout32Up(sigInfo SignatureInfo, totalPages int) ([]Pag
 
 	signatures := totalPages / 32
 	mappings := make([]PageMapping, 0)
-	
+
 	for sig := 0; sig < signatures; sig++ {
 		// 32-up layout: 8 nested sheets for 32 pages
 		basePageNum := sig * 32
-		
+
 		// Generate the 8 sheets needed for 32-page signature
 		sheetMappings := le.generate32UpSheets(sigInfo, basePageNum, sig*8+1)
 		mappings = append(mappings, sheetMappings...)
 	}
-	
+
 	return mappings, nil
 }
 
 // generate16UpSheets generates the 4 sheets needed for a 16-page signature
 func (le *LayoutEngine) generate16UpSheets(sigInfo SignatureInfo, basePageNum, startSheetNum int) []PageMapping {
 	mappings := make([]PageMapping, 4)
-	
+
 	// 16-up signature arrangement (4 sheets, nested):
 	// Sheet 1 (outermost): 16,1 | 2,15
-	// Sheet 2: 14,3 | 4,13  
+	// Sheet 2: 14,3 | 4,13
 	// Sheet 3: 12,5 | 6,11
 	// Sheet 4 (innermost): 10,7 | 8,9
-	
+
 	pageSequences := [][4]int{
 		{16, 1, 2, 15}, // Sheet 1
 		{14, 3, 4, 13}, // Sheet 2
 		{12, 5, 6, 11}, // Sheet 3
 		{10, 7, 8, 9},  // Sheet 4
 	}
-	
+
 	for i, seq := range pageSequences {
 		mappings[i] = PageMapping{
 			SheetNumber: startSheetNum + i,
-			Front: le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[0], seq[1]}),
-			Back:  le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[2], seq[3]}),
+			Front:       le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[0], seq[1]}),
+			Back:        le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[2], seq[3]}),
 		}
 	}
-	
+
 	return mappings
 }
 
 // generate32UpSheets generates the 8 sheets needed for a 32-page signature
 func (le *LayoutEngine) generate32UpSheets(sigInfo SignatureInfo, basePageNum, startSheetNum int) []PageMapping {
 	mappings := make([]PageMapping, 8)
-	
+
 	// 32-up signature arrangement (8 sheets, nested):
 	pageSequences := [][4]int{
-		{32, 1, 2, 31}, // Sheet 1 (outermost)
-		{30, 3, 4, 29}, // Sheet 2
-		{28, 5, 6, 27}, // Sheet 3
-		{26, 7, 8, 25}, // Sheet 4
-		{24, 9, 10, 23}, // Sheet 5
+		{32, 1, 2, 31},   // Sheet 1 (outermost)
+		{30, 3, 4, 29},   // Sheet 2
+		{28, 5, 6, 27},   // Sheet 3
+		{26, 7, 8, 25},   // Sheet 4
+		{24, 9, 10, 23},  // Sheet 5
 		{22, 11, 12, 21}, // Sheet 6
 		{20, 13, 14, 19}, // Sheet 7
 		{18, 15, 16, 17}, // Sheet 8 (innermost)
 	}
-	
+
 	for i, seq := range pageSequences {
 		mappings[i] = PageMapping{
 			SheetNumber: startSheetNum + i,
-			Front: le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[0], seq[1]}),
-			Back:  le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[2], seq[3]}),
+			Front:       le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[0], seq[1]}),
+			Back:        le.createSheetSideFromPages(sigInfo, basePageNum, []int{seq[2], seq[3]}),
 		}
 	}
-	
+
 	return mappings
 }
 
 // createSheetSideFromPages creates a sheet side with specified pages
 func (le *LayoutEngine) createSheetSideFromPages(sigInfo SignatureInfo, basePageNum int, pageNums []int) SheetSide {
 	positions := make([]PagePosition, len(pageNums))
-	
+
 	for i, pageNum := range pageNums {
 		actualPageNum := basePageNum + pageNum
-		
+
 		// Position pages in 2x1 or 1x2 layout depending on scheme
 		x := le.margins
 		y := le.margins + le.pageHeight
-		
+
 		if len(pageNums) == 2 {
 			// 2-up layout: side by side
 			if i == 1 {
 				x += le.pageWidth
 			}
 		}
-		
+
 		positions[i] = PagePosition{
 			SourcePage: le.getPageNumber(sigInfo, actualPageNum),
 			X:          x,
@@ -465,7 +476,7 @@ func (le *LayoutEngine) createSheetSideFromPages(sigInfo SignatureInfo, basePage
 			IsBlank:    le.isBlankPage(sigInfo, actualPageNum),
 		}
 	}
-	
+
 	return SheetSide{
 		Pages: positions,
 	}

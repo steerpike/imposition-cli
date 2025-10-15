@@ -1,6 +1,7 @@
 package imposition
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -51,8 +52,8 @@ func NewImpositionEngine(config ImpositionConfig) *ImpositionEngine {
 
 // ProcessDocument performs the complete imposition process
 func (ie *ImpositionEngine) ProcessDocument() (*ImpositionResult, error) {
-	finish := telemetry.StartOperation("imposition.process")
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), "imposition.process")
+	defer telemetry.FinishOperation(span, nil)
 
 	logger := telemetry.Logger.WithFields(map[string]interface{}{
 		"input":     ie.config.InputPath,
@@ -107,8 +108,8 @@ func (ie *ImpositionEngine) ProcessDocument() (*ImpositionResult, error) {
 
 // initializeProcessor sets up the PDF processor
 func (ie *ImpositionEngine) initializeProcessor() error {
-	finish := telemetry.StartOperation("imposition.init_processor")
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), "imposition.init_processor")
+	defer telemetry.FinishOperation(span, nil)
 
 	ie.processor = pdf.NewPDFProcessor(ie.config.InputPath, ie.config.OutputPath)
 	
@@ -120,9 +121,9 @@ func (ie *ImpositionEngine) initializeProcessor() error {
 }
 
 // createSignaturePlan creates the signature plan for the document
-func (ie *ImpositionEngine) createSignaturePlan() (*SignaturePlan, error) {
-	finish := telemetry.StartOperation("signature.plan")
-	defer finish()
+func (ie *ImpositionEngine) planSignatures() error {
+	_, span := telemetry.StartOperation(context.Background(), "signature.plan")
+	defer telemetry.FinishOperation(span, nil)
 
 	pageCount := ie.processor.GetPageCount()
 	
@@ -146,9 +147,9 @@ func (ie *ImpositionEngine) createSignaturePlan() (*SignaturePlan, error) {
 }
 
 // processSignatures processes each signature in the plan
-func (ie *ImpositionEngine) processSignatures(plan *SignaturePlan) ([]SignatureResult, error) {
-	finish := telemetry.StartOperation("imposition.process_signatures")
-	defer finish()
+func (ie *ImpositionEngine) processSignatures() ([]string, error) {
+	_, span := telemetry.StartOperation(context.Background(), "imposition.process_signatures")
+	defer telemetry.FinishOperation(span, nil)
 
 	results := make([]SignatureResult, len(plan.Signatures))
 
@@ -166,8 +167,8 @@ func (ie *ImpositionEngine) processSignatures(plan *SignaturePlan) ([]SignatureR
 
 // processSignature processes a single signature
 func (ie *ImpositionEngine) processSignature(sigInfo SignatureInfo, sigNum, totalSigs int) (*SignatureResult, error) {
-	finish := telemetry.StartOperation(fmt.Sprintf("signature.process.%s", sigInfo.ID))
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), fmt.Sprintf("signature.process.%s", sigInfo.ID))
+	defer telemetry.FinishOperation(span, nil)
 
 	logger := telemetry.Logger.WithFields(map[string]interface{}{
 		"signature_id": sigInfo.ID,
@@ -205,8 +206,8 @@ func (ie *ImpositionEngine) processSignature(sigInfo SignatureInfo, sigNum, tota
 
 // generateOutput creates the final output files based on output type
 func (ie *ImpositionEngine) generateOutput(plan *SignaturePlan, sigResults []SignatureResult) ([]string, error) {
-	finish := telemetry.StartOperation("imposition.generate_output")
-	defer finish()
+	_, span := telemetry.StartOperation(context.Background(), "imposition.generate_output")
+	defer telemetry.FinishOperation(span, nil)
 
 	var outputFiles []string
 
