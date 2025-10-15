@@ -35,10 +35,11 @@ const (
 
 // ImpositionEngine handles the core imposition process
 type ImpositionEngine struct {
-	config    ImpositionConfig
-	processor *pdf.PDFProcessor
-	planner   *SignaturePlanner
-	calculator *PageCalculator
+	config      ImpositionConfig
+	processor   *pdf.PDFProcessor
+	planner     *SignaturePlanner
+	calculator  *PageCalculator  // Legacy calculator (kept for compatibility)
+	layoutEngine *LayoutEngine   // New layout engine for proper bookbinding
 }
 
 // NewImpositionEngine creates a new imposition engine
@@ -137,8 +138,9 @@ func (ie *ImpositionEngine) createSignaturePlan() (*SignaturePlan, error) {
 		return nil, errors.NewImpositionError("plan", "", "failed to create signature plan", err)
 	}
 
-	// Initialize page calculator with final scheme and paper size
+	// Initialize page calculator and layout engine with final scheme and paper size
 	ie.calculator = NewPageCalculator(plan.Scheme, ie.config.PaperSize, ie.config.Margins)
+	ie.layoutEngine = NewLayoutEngine(plan.Scheme, ie.config.PaperSize, ie.config.Margins)
 
 	return plan, nil
 }
@@ -175,30 +177,18 @@ func (ie *ImpositionEngine) processSignature(sigInfo SignatureInfo, sigNum, tota
 
 	logger.Debug("Processing signature")
 
-	// Calculate page mappings for this signature
-	mappings, err := ie.calculator.CalculatePageMappings(sigInfo)
+	// Calculate page layout for proper bookbinding (Phase 4: actual page positioning)
+	mappings, err := ie.layoutEngine.CalculateLayout(sigInfo)
 	if err != nil {
 		return nil, err
 	}
 
-	// For now, create a simple output (Phase 3 MVP)
-	// Full page rearrangement will be implemented next
+	// Create output with proper imposition layout
 	outputPath := ie.generateSignatureOutputPath(sigInfo)
 	
-	// Extract pages for this signature
-	pageRange := make([]int, sigInfo.PageCount)
-	for i := 0; i < sigInfo.PageCount; i++ {
-		pageRange[i] = sigInfo.StartPage + i
-	}
-
-	// Create temporary processor for this signature
-	tempProcessor := pdf.NewPDFProcessor(ie.config.InputPath, outputPath)
-	if err := tempProcessor.Load(); err != nil {
-		return nil, err
-	}
-
-	// Create output with selected pages (simplified for now)
-	if err := tempProcessor.CreateOutputPDF(pageRange); err != nil {
+	// Use PDF layout processor to create properly imposed PDF
+	layoutProcessor := NewPDFLayoutProcessor(ie.config.InputPath, outputPath, mappings)
+	if err := layoutProcessor.CreateImposedPDF(); err != nil {
 		return nil, err
 	}
 

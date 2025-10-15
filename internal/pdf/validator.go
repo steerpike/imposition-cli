@@ -69,7 +69,7 @@ func ValidatePDF(filePath string) (*ValidationResult, error) {
 	// Get basic PDF information
 	if ctx != nil {
 		result.PageCount = ctx.PageCount
-		
+
 		// Get PDF version from header
 		if ctx.HeaderVersion != nil {
 			result.Version = ctx.HeaderVersion.String()
@@ -77,13 +77,13 @@ func ValidatePDF(filePath string) (*ValidationResult, error) {
 
 		// Check if encrypted
 		result.Encrypted = ctx.Encrypt != nil
-		
+
 		// Try to get document info (simplified approach)
 		if ctx.XRefTable != nil && ctx.XRefTable.Root != nil {
 			// Get document information dictionary if available
 			// This is a simplified implementation - pdfcpu API for metadata is complex
-			result.Title = "Unknown" // Placeholder
-			result.Author = "Unknown" // Placeholder  
+			result.Title = "Unknown"   // Placeholder
+			result.Author = "Unknown"  // Placeholder
 			result.Subject = "Unknown" // Placeholder
 		}
 
@@ -122,8 +122,8 @@ func QuickValidate(filePath string) error {
 	}
 
 	if !result.Valid {
-		return errors.NewImpositionError("validate", filePath, 
-			fmt.Sprintf("PDF validation failed: %s", strings.Join(result.Issues, ", ")), 
+		return errors.NewImpositionError("validate", filePath,
+			fmt.Sprintf("PDF validation failed: %s", strings.Join(result.Issues, ", ")),
 			errors.ErrInvalidPDF)
 	}
 
